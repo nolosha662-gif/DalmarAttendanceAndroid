@@ -3,9 +3,11 @@ name: Build Dalmar Attendance APK
 
 on:
   push:
-    branches:
-      - main
+    branches: [main, master]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -15,24 +17,42 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
 
-      - name: Set up Gradle
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-      - name: Grant permission
-        run: chmod +x gradlew
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extract Android Project
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname 'DalmarAttendance_Mobile_Cloud_Build*.zip' -print -quit)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Project ZIP file not found"
+            exit 1
+          fi
+          unzip -q "$ZIP_FILE" -d source
 
       - name: Build APK
-        run: ./gradlew assembleDebug
+        run: |
+          cd source/DalmarAttendanceAndroid
+          gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: DalmarAttendanceAndroid-APK
-          path: app/build/outputs/apk/debug/*.apk
-          
+          name: Dalmar-Attendance-APK
+          path: source/DalmarAttendanceAndroid/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
